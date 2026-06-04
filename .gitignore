@@ -1,0 +1,4 @@
+__pycache__/
+.streamlit/secrets.toml
+database/chat_history.db
+*.pyc
