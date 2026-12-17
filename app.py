@@ -367,6 +367,41 @@ def rewrite_query(question, history):
     if not needs_context:
         return question
 
+    # Resolve common, unambiguous follow-ups without an extra model call.
+    # Only use a clearly stated recent student topic; never anchor to an
+    # assistant answer, which may itself have drifted from the subject.
+    bare_question = question.rstrip("?!. ").lower()
+    simple_followup = re.fullmatch(
+        r"what (?:are|is) (?:their|there|its) (uses?|benefits?|functions?|types?|sources?)",
+        bare_question
+    )
+    source_followup = re.fullmatch(
+        r"where can (?:i|we) (?:get|find|obtain) (?:them|it|these|those)",
+        bare_question
+    )
+    if simple_followup or source_followup:
+        if not history:
+            return None
+        for msg in reversed(history[-12:]):
+            if msg["role"] != "user":
+                continue
+            previous = msg["content"].strip().rstrip("?!. ")
+            if re.search(r"\b(it|its|they|them|their|this|that|these|those)\b|\bthere\s+(uses?|benefits?|functions?|types?|sources?)\b", previous, re.IGNORECASE):
+                continue
+            match = re.fullmatch(
+                r"(?:what (?:are|is)|define|explain|tell me about)\s+(.{2,80})",
+                previous,
+                re.IGNORECASE
+            )
+            if match:
+                topic = match.group(1)
+                if simple_followup:
+                    return f"What are the {simple_followup.group(1)} of {topic}?"
+                return f"What are the sources of {topic}?"
+            # A different explicit question may have changed the topic.
+            # Leave complex references for the model rather than guessing.
+            break
+
     # Recent turns only; do not let an earlier irrelevant assistant answer
     # override the student's latest explicitly named subject.
     recent = [
