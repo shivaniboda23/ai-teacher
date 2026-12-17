@@ -904,7 +904,8 @@ CURRENT QUESTION:
 
         temperature=0.2,
 
-        max_tokens=700,
+        max_completion_tokens=2048,
+        reasoning_effort="low",
 
         stream=True
     )
@@ -914,6 +915,9 @@ CURRENT QUESTION:
     full_response = ""
 
     for chunk in response:
+
+        if not chunk.choices:
+            continue
 
         content = chunk.choices[0].delta.content
 
